@@ -1,0 +1,15 @@
+# kept on this machine only (owner's choice, 2026-12-04): planning notes, raw exports, research, data drops
+/PLAN.md
+/STATUS.md
+/bear_blog_data/
+/research/
+/design/
+/data-drop/
+# build output and dependencies
+node_modules/
+site/dist/
+site/.astro/
+*.log
+.env
+.env.*
+.DS_Store

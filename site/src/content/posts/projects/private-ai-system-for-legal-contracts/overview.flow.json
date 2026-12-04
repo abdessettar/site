@@ -1,0 +1,161 @@
+{
+ "title": "AlisLeg at a high level: a user, the Streamlit UI, the Ollama model, the Qdrant vector store and a KEDA-scaled Worker inside a private Azure environment, with Blob storage and a queue for ingestion.",
+ "intro": "Press play, or step through, to follow a contract from upload to answer. Hover or tap a box for what it does.",
+ "bands": [
+  {
+   "label": "private Azure · compute (containers)",
+   "short": "compute",
+   "cols": [
+    1,
+    3
+   ],
+   "rows": [
+    0,
+    2
+   ]
+  },
+  {
+   "label": "private Azure · storage",
+   "short": "storage",
+   "cols": [
+    4,
+    4
+   ],
+   "rows": [
+    0,
+    2
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "user",
+   "label": "User",
+   "kind": "user",
+   "c": 0,
+   "r": 1,
+   "desc": "A lawyer or analyst asking questions about the contracts."
+  },
+  {
+   "id": "ui",
+   "label": "UI\n(Streamlit)",
+   "kind": "fn",
+   "c": 1,
+   "r": 1,
+   "desc": "Takes the question and shows the answer next to the original PDF page. Does no heavy work itself."
+  },
+  {
+   "id": "brain",
+   "label": "Brain\n(Ollama)",
+   "kind": "model",
+   "c": 2,
+   "r": 0,
+   "desc": "Qwen 2.5 served by Ollama in its own container, so it can sit on high-memory or GPU nodes."
+  },
+  {
+   "id": "memory",
+   "label": "Memory\n(Qdrant)",
+   "kind": "store",
+   "c": 2,
+   "r": 2,
+   "desc": "Self-hosted vector database: finds passages by meaning, with payload filters."
+  },
+  {
+   "id": "worker",
+   "label": "Worker\n(KEDA)",
+   "kind": "fn",
+   "c": 3,
+   "r": 1,
+   "desc": "Python ingestion pipeline: OCR, layout-aware extraction, semantic chunking, embeddings. Scales from zero with the queue."
+  },
+  {
+   "id": "files",
+   "label": "Documents\n& State",
+   "kind": "store",
+   "c": 4,
+   "r": 0,
+   "desc": "Blob storage for the uploaded contracts, Azure Files for Qdrant's data. Private endpoints only."
+  },
+  {
+   "id": "queue",
+   "label": "Ingestion\nTriggers",
+   "kind": "queue",
+   "c": 4,
+   "r": 2,
+   "desc": "Azure Storage Queue: each upload adds a message, which is what KEDA watches."
+  }
+ ],
+ "edges": [
+  {
+   "from": "user",
+   "to": "ui",
+   "label": "asks"
+  },
+  {
+   "from": "ui",
+   "to": "brain",
+   "label": "question + passages",
+   "reply": true
+  },
+  {
+   "from": "ui",
+   "to": "memory",
+   "label": "similarity search",
+   "reply": true
+  },
+  {
+   "from": "files",
+   "to": "worker",
+   "label": "documents"
+  },
+  {
+   "from": "worker",
+   "to": "queue",
+   "label": "polls",
+   "reply": true
+  },
+  {
+   "from": "worker",
+   "to": "memory",
+   "label": "embeddings"
+  }
+ ],
+ "steps": [
+  {
+   "edges": [
+    "worker>queue"
+   ],
+   "text": "A contract is uploaded and a message lands in the queue. KEDA sees it, starts a Worker, and the Worker takes the message."
+  },
+  {
+   "edges": [
+    "files>worker"
+   ],
+   "text": "The Worker downloads the document from private storage."
+  },
+  {
+   "edges": [
+    "worker>memory"
+   ],
+   "text": "It runs OCR, cuts the text at clause boundaries, embeds the chunks and stores the vectors in Qdrant. With the queue empty, Workers scale back to zero."
+  },
+  {
+   "edges": [
+    "user>ui"
+   ],
+   "text": "Later, a user asks a question in the Streamlit interface."
+  },
+  {
+   "edges": [
+    "ui>memory"
+   ],
+   "text": "The question is embedded and Qdrant returns the closest contract passages."
+  },
+  {
+   "edges": [
+    "ui>brain"
+   ],
+   "text": "Qwen 2.5 answers from those passages only, and the UI shows the answer beside the source page."
+  }
+ ]
+}

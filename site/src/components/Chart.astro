@@ -1,0 +1,37 @@
+---
+// Interactive chart backed by a public data file (see src/scripts/charts.js for the kinds).
+// Without JavaScript, and in feeds, readers get the original image; the data stays downloadable.
+import { getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  kind: string;
+  files: string[];          // data files under /data/<dataset>/, without extension; the first one feeds the table view
+  dataset?: string;
+  alt: string;
+  fallback: ImageMetadata;
+  rows?: number;
+}
+const { kind, files, dataset = 'spotify-gold-eda', alt, fallback, rows } = Astro.props;
+const base = `/data/${dataset}/`;
+const fb = await getImage({ src: fallback, format: 'webp', width: Math.min(fallback.width, 1200) });
+---
+<figure class="chart wide panel" data-chart={kind} data-src={files.map((f) => `${base}${f}.json`).join(',')} data-alt={alt}
+        data-feed-img={fb.src} data-feed-alt={alt}>
+  <div class="panel-head">
+    <span class="chart-file">data/{files[0]}.json{rows ? ` · ${rows.toLocaleString('en-GB')} rows` : ''}</span>
+    <span class="chart-ctrl"></span>
+  </div>
+  <div class="chart-stage" data-kind={kind}>
+    <img class="chart-fallback" src={fb.src} alt={alt} width={fb.attributes.width} height={fb.attributes.height} loading="lazy" decoding="async" />
+  </div>
+  <div class="chart-legend"></div>
+  <div class="chart-foot">
+    <details class="chart-table"><summary>table</summary></details>
+    <button type="button" class="linkish" data-original aria-pressed="false">original image</button>
+    <span class="dl">download
+      {files.map((f) => <><a href={`${base}${f}.json`} download>{files.length > 1 ? f.replace(/^\d+-/, '') + '.' : ''}json</a><a href={`${base}${f}.csv`} download>{files.length > 1 ? f.replace(/^\d+-/, '') + '.' : ''}csv</a></>)}
+    </span>
+  </div>
+</figure>
+<script>import '../scripts/charts.js';</script>

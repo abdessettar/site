@@ -1,0 +1,18 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostIndex from '../../components/PostIndex.astro';
+import { getTags, type Post } from '../../lib/posts';
+export async function getStaticPaths() {
+  return [...(await getTags()).entries()].map(([tag, t]) => ({ params: { tag }, props: { name: t.name, posts: t.posts } }));
+}
+interface Props { name: string; posts: Post[] }
+const { name, posts } = Astro.props;
+---
+<Base room="essays" title={`Tagged “${name}”`} description={`Posts tagged ${name}.`}>
+  <section class="hero" style="padding-bottom:28px">
+    <p class="eyebrow"><b>●</b> <a href="/tags/">Tags</a></p>
+    <h1 class="headline" style="font-size:clamp(34px,5vw,58px)">{name}</h1>
+  </section>
+  <div class="section-head"><h2>Posts</h2><small>{posts.length} {posts.length === 1 ? 'entry' : 'entries'}</small></div>
+  <PostIndex posts={posts} />
+</Base>

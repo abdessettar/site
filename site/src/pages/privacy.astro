@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base room="essays" title="Privacy" description="What this site records about visits, and what it doesn't.">
+  <section class="page">
+    <p class="eyebrow"><b>●</b> Privacy</p>
+    <h1>What this site records</h1>
+    <div class="prose">
+      <p>Short version: no cookies, no ads, no trackers from other companies, and nothing that identifies you.</p>
+      <h2>Visit statistics</h2>
+      <p>I count visits with <a href="https://umami.is/">Umami</a>, which runs on my own server, not on a third-party service. For each page view it records:</p>
+      <ul>
+        <li>the page and the site that linked to it (the referrer)</li>
+        <li>browser, operating system and device type (desktop, tablet, phone)</li>
+        <li>screen size and language</li>
+        <li>country, worked out from the IP address, which is then thrown away</li>
+        <li>clicks on a few buttons, such as “Copy address”</li>
+      </ul>
+      <p>Umami sets no cookies and stores no IP address. To count unique visitors it uses a hash that changes every month, so a visit cannot be followed across months or linked to you. Because nothing personal is stored, there is no consent banner.</p>
+      <h2>Hosting</h2>
+      <p>The site is served through <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which handles encryption, caching and protection against attacks. Like any network in the path, it processes your IP address to deliver the page. If my home server is offline, the same pages come from Cloudflare Pages.</p>
+      <h2>Your browser</h2>
+      <p>The site remembers your light or dark choice in your browser's local storage, and keeps one short-lived value in session storage for the page transition animation. Neither is sent anywhere.</p>
+      <h2>Email</h2>
+      <p>If you write to the contact address, the message is forwarded by Cloudflare Email Routing to my personal mailbox. I use it only to reply.</p>
+      <h2>Questions</h2>
+      <p>Use the address on the <a href="/">home page</a>.</p>
+    </div>
+  </section>
+</Base>

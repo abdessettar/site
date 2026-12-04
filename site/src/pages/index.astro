@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+import PostIndex from '../components/PostIndex.astro';
+import { getPosts } from '../lib/posts';
+const posts = await getPosts();
+---
+<Base room="essays" current="Home">
+  <section class="hero">
+    <p class="eyebrow"><b>●</b> Field notes · data &amp; analytics engineering</p>
+    <h1 class="headline" data-split>Notes from the long, winding path between starting something and <em>actually finishing it.</em></h1>
+    <p class="lede">I'm <strong>Abdessettar</strong>, a data and analytics engineer in Belgium. I write about my projects, the pipelines and models behind them, and, soon, opinions that don't fit in a README.</p>
+    <div class="actions">
+      <button class="btn" type="button" data-mail>Write to me</button>
+      <button class="btn ghost" type="button" data-copy>Copy address</button>
+      <span class="toast" role="status"></span>
+    </div>
+  </section>
+  <div class="section-head"><h2>Latest</h2><a href="/blog/">everything →</a></div>
+  <PostIndex posts={posts.slice(0, 5)} />
+</Base>

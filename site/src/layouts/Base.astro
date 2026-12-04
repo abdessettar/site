@@ -1,0 +1,79 @@
+---
+import '@fontsource-variable/source-serif-4';
+import '@fontsource-variable/source-serif-4/wght-italic.css';
+import '@fontsource-variable/jetbrains-mono';
+import '../styles/site.css';
+import headJs from '../scripts/head.js?raw';
+import serifUrl from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url';
+import monoUrl from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
+import { SITE } from '../lib/posts';
+
+interface Props {
+  title?: string;
+  description?: string;
+  room: 'essays' | 'lab';
+  current?: 'Home' | 'Blog' | 'Projects';
+  image?: string;
+  article?: { published: Date; modified?: Date; tags: string[] };
+  noindex?: boolean;
+}
+const { title, description = SITE.description, room, current, image = '/og/site.png', article, noindex } = Astro.props;
+const fullTitle = title ? `${title} · ${SITE.name}` : SITE.name;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const ogImage = new URL(image, Astro.site);
+const nav = [['Home', '/'], ['Blog', '/blog/'], ['Projects', '/projects/']] as const;
+---
+<!doctype html>
+<html lang="en" data-room={room}>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{fullTitle}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  {noindex && <meta name="robots" content="noindex" />}
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content={room === 'lab' ? '#0a0e13' : '#f3efe6'} />
+  <link rel="preload" href={monoUrl} as="font" type="font/woff2" crossorigin />
+  {room === 'essays' && <link rel="preload" href={serifUrl} as="font" type="font/woff2" crossorigin />}
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="alternate" type="application/atom+xml" title={SITE.title} href="/feed/" />
+  <link rel="alternate" type="application/rss+xml" title={SITE.title} href="/feed/?type=rss" />
+  <link rel="sitemap" href="/sitemap-index.xml" />
+  <meta property="og:site_name" content={SITE.name} />
+  <meta property="og:title" content={title ?? SITE.title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:image" content={ogImage} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:type" content={article ? 'article' : 'website'} />
+  {article && <meta property="article:published_time" content={article.published.toISOString()} />}
+  {article?.modified && <meta property="article:modified_time" content={article.modified.toISOString()} />}
+  {article?.tags.map((t) => <meta property="article:tag" content={t} />)}
+  <meta name="twitter:card" content="summary_large_image" />
+  <script is:inline set:html={headJs} />
+  <slot name="head" />
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="mark" href="/"><i></i><span>abdessettar<span class="tld">.xyz</span></span></a>
+      <nav class="site-nav" aria-label="Main">
+        {nav.map(([k, u]) => <a href={u} aria-current={k === current ? 'page' : undefined}>{k}</a>)}
+        <a class="search-btn icon-btn" href="/search/" aria-label="Search" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></a>
+        <button class="theme-btn icon-btn" type="button" aria-label="Toggle dark mode" title="Light / dark"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></svg></button>
+      </nav>
+    </header>
+    <main id="main" data-pagefind-body={Astro.props.article ? '' : undefined}>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <span>{room === 'lab' ? <>served by <b data-served-by>origin</b> · Raspberry Pi · Belgium</> : <>© {new Date().getUTCFullYear()} · served from a Raspberry Pi in Belgium</>}</span>
+      <nav aria-label="Footer"><a href="/feed/">Atom</a><a href="/feed/?type=rss">RSS</a><a href="/search/">Search</a><a href="/tags/">Tags</a><a href="/privacy/">Privacy</a></nav>
+    </footer>
+  </div>
+  <script>import '../scripts/site.ts';</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base room="essays" title="Search" description="Search every post on the site." noindex>
+  <section class="page">
+    <p class="eyebrow"><b>●</b> Search</p>
+    <h1>Search the site</h1>
+    <div id="search"><noscript><p>Search needs JavaScript. The <a href="/blog/">full list of posts</a> works without it.</p></noscript></div>
+  </section>
+  <link slot="head" rel="stylesheet" href="/pagefind/pagefind-ui.css" />
+  <script is:inline src="/pagefind/pagefind-ui.js"></script>
+  <script is:inline>
+    new PagefindUI({ element: '#search', showSubResults: true, showImages: false, autofocus: true, resetStyles: false });
+  </script>
+</Base>

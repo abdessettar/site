@@ -1,0 +1,207 @@
+{
+ "title": "The secure perimeter: inside an Azure virtual network, the Container Apps environment runs the UI, Worker, Ollama and Qdrant; Blob storage, the queue and Azure Files are reached only through private endpoints; users come in through a VPN or Bastion.",
+ "intro": "Press play, or step through, to see every path data takes. Dotted grey lines: the Container Apps environment hosting the four containers.",
+ "bands": [
+  {
+   "label": "VNet · subnet snet-compute",
+   "short": "snet-compute",
+   "cols": [
+    2,
+    5
+   ],
+   "rows": [
+    0,
+    1
+   ]
+  },
+  {
+   "label": "VNet · snet-plink",
+   "short": "snet-plink",
+   "cols": [
+    1,
+    1
+   ],
+   "rows": [
+    1,
+    1
+   ]
+  },
+  {
+   "label": "PaaS · private access only",
+   "short": "PaaS",
+   "cols": [
+    1,
+    5
+   ],
+   "rows": [
+    2,
+    2
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "user",
+   "label": "User",
+   "kind": "user",
+   "c": 0,
+   "r": 0,
+   "desc": "Outside the network. Comes in only through a VPN or Azure Bastion."
+  },
+  {
+   "id": "aca",
+   "label": "Container\nApp Env",
+   "kind": "env",
+   "c": 3.5,
+   "r": 0,
+   "desc": "Azure Container Apps environment in the compute subnet; hosts the four containers."
+  },
+  {
+   "id": "pe",
+   "label": "Private\nEndpoint",
+   "kind": "net",
+   "c": 1,
+   "r": 1,
+   "desc": "A private IP for Blob storage inside the VNet, in its own subnet (snet-plink)."
+  },
+  {
+   "id": "ui",
+   "label": "UI\n(Streamlit)",
+   "kind": "fn",
+   "c": 2,
+   "r": 1,
+   "desc": "The interface. No public endpoint (it was opened briefly for a demo only)."
+  },
+  {
+   "id": "worker",
+   "label": "Worker\n(KEDA)",
+   "kind": "fn",
+   "c": 3,
+   "r": 1,
+   "desc": "Ingestion containers, scaled from zero by KEDA watching the queue."
+  },
+  {
+   "id": "ollama",
+   "label": "Brain\n(Ollama)",
+   "kind": "model",
+   "c": 4,
+   "r": 1,
+   "desc": "Qwen 2.5, reachable only from inside the environment."
+  },
+  {
+   "id": "qdrant",
+   "label": "Memory\n(Qdrant)",
+   "kind": "store",
+   "c": 5,
+   "r": 1,
+   "desc": "Vector database, internal only."
+  },
+  {
+   "id": "blob",
+   "label": "Blob Storage\n(Documents)",
+   "kind": "store",
+   "c": 1,
+   "r": 2,
+   "desc": "Raw contracts. Public access disabled."
+  },
+  {
+   "id": "queue",
+   "label": "nm-queue\n(pdf-processing)",
+   "kind": "queue",
+   "c": 3,
+   "r": 2,
+   "desc": "Storage queue: one message per uploaded document."
+  },
+  {
+   "id": "files",
+   "label": "Azure Files\n(Qdrant data)",
+   "kind": "store",
+   "c": 5,
+   "r": 2,
+   "desc": "Persistent volume for Qdrant, so the index survives restarts and scale-downs."
+  }
+ ],
+ "edges": [
+  {
+   "from": "aca",
+   "to": "ui",
+   "link": true
+  },
+  {
+   "from": "aca",
+   "to": "worker",
+   "link": true
+  },
+  {
+   "from": "aca",
+   "to": "ollama",
+   "link": true
+  },
+  {
+   "from": "aca",
+   "to": "qdrant",
+   "link": true
+  },
+  {
+   "from": "pe",
+   "to": "blob",
+   "label": "Private Link (Backbone)",
+   "reply": true
+  },
+  {
+   "from": "worker",
+   "to": "queue",
+   "label": "Reads via PE",
+   "dash": true
+  },
+  {
+   "from": "worker",
+   "to": "blob",
+   "label": "Downloads via PE",
+   "dash": true
+  },
+  {
+   "from": "qdrant",
+   "to": "files",
+   "label": "Mounts via SMB",
+   "dash": true
+  },
+  {
+   "from": "user",
+   "to": "ui",
+   "label": "VPN / Bastion"
+  }
+ ],
+ "steps": [
+  {
+   "edges": [
+    "user>ui"
+   ],
+   "text": "Users reach the interface only through a VPN or Azure Bastion: nothing faces the public internet."
+  },
+  {
+   "edges": [
+    "worker>queue"
+   ],
+   "text": "The Worker reads upload messages from the storage queue, through a private endpoint."
+  },
+  {
+   "edges": [
+    "worker>blob"
+   ],
+   "text": "It downloads each contract from Blob storage, also through a private endpoint."
+  },
+  {
+   "edges": [
+    "pe>blob"
+   ],
+   "text": "The private endpoint links the network to storage over Microsoft's backbone; the storage account's public access is off."
+  },
+  {
+   "edges": [
+    "qdrant>files"
+   ],
+   "text": "Qdrant keeps its index on Azure Files over SMB, so the vectors outlive any container."
+  }
+ ]
+}

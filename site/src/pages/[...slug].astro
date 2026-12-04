@@ -1,0 +1,40 @@
+---
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { getPosts, type Post, url, room, section, minutes, dateLabel, vtName, tagSlug } from '../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return posts.map((post, i) => ({
+    params: { slug: post.data.slug },
+    props: { post, newer: posts[i - 1], older: posts[i + 1] },
+  }));
+}
+interface Props { post: Post; newer?: Post; older?: Post }
+const { post, newer, older } = Astro.props;
+const { Content } = await render(post);
+const d = post.data;
+const sec = section(post);
+const name = d.slug.split('/')[1];
+---
+<Base room={room(post)} current={sec === 'projects' ? 'Projects' : 'Blog'} title={d.title} description={d.summary}
+      image={`/og/${d.slug}.png`} article={{ published: d.date, modified: d.updated, tags: d.tags }}>
+  <header class="art-head" style={`--c:var(--${d.color})`}>
+    <p class="crumbs"><a href={`/${sec}/`}>~/{sec}</a><span>/</span><span>{name}</span></p>
+    <h1 class="art-title" style={`view-transition-name:${vtName(post)}`} data-pagefind-meta="title">{d.title}</h1>
+    <p class="art-meta">
+      <span>published <b><time datetime={d.date.toISOString()}>{dateLabel(d.date)}</time></b></span>
+      {d.updated && <span>updated <time datetime={d.updated.toISOString()}>{dateLabel(d.updated)}</time></span>}
+      <span><b>{minutes(post)} min</b> read</span>
+    </p>
+    {d.tags.length > 0 && <div class="chips" style={`--c:var(--${d.color})`}>{d.tags.map((t) => <a href={`/tags/${tagSlug(t)}/`}><span>{t}</span></a>)}</div>}
+  </header>
+  {d.stats && <div class="stats">{d.stats.map((s) => <div><b>{s.value}</b><span>{s.label}</span></div>)}</div>}
+  <article class="prose" data-feed-entry={d.slug}>
+    <Content />
+  </article>
+  <nav class="post-foot" aria-label="More posts" data-pagefind-ignore>
+    {older ? <a href={url(older)}>← {older.data.title}</a> : <span />}
+    {newer ? <a href={url(newer)}>{newer.data.title} →</a> : <span />}
+  </nav>
+</Base>

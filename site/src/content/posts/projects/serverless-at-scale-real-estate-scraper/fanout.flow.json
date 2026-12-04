@@ -1,0 +1,394 @@
+{
+ "title": "Fan-out pipeline: EventBridge, a Dispatcher Lambda, two SQS queues, Discovery and Extractor Lambda workers, S3 and SSM.",
+ "intro": "Press play, or step through, to follow one daily run. Hover or tap a box for what it does.",
+ "bands": [
+  {
+   "label": "target platform (external)",
+   "short": "platform",
+   "cols": [
+    2,
+    6
+   ],
+   "rows": [
+    0,
+    0
+   ]
+  },
+  {
+   "label": "phase 1 · dispatch",
+   "short": "1 · dispatch",
+   "cols": [
+    0,
+    2
+   ],
+   "rows": [
+    1,
+    3
+   ]
+  },
+  {
+   "label": "phase 2 · discovery",
+   "short": "2 · discovery",
+   "cols": [
+    3,
+    4
+   ],
+   "rows": [
+    1,
+    3
+   ]
+  },
+  {
+   "label": "phase 3 · extraction",
+   "short": "3 · extraction",
+   "cols": [
+    5,
+    6
+   ],
+   "rows": [
+    1,
+    3
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "cron",
+   "label": "EventBridge\nCron",
+   "kind": "trigger",
+   "c": 0,
+   "r": 2,
+   "desc": "Fires once a day and starts the Dispatcher."
+  },
+  {
+   "id": "disp",
+   "label": "Dispatcher",
+   "kind": "fn",
+   "c": 1,
+   "r": 2,
+   "desc": "The orchestrator. Asks the search API how many listings are online (e.g. 9,000) and works out the pages needed (e.g. 300). It does not scrape."
+  },
+  {
+   "id": "search",
+   "label": "Search API",
+   "kind": "external",
+   "c": 2,
+   "r": 0,
+   "desc": "The platform's search endpoint (…/search-results/{type}?page=N). Returns JSON with listing IDs and the total count."
+  },
+  {
+   "id": "sqsp",
+   "label": "SQS\nSearch Pages",
+   "kind": "queue",
+   "c": 2,
+   "r": 2,
+   "desc": "First queue: one message per batch of search pages. Absorbs load and retries failed batches."
+  },
+  {
+   "id": "d1",
+   "label": "Discovery\nWorker 1",
+   "kind": "fn",
+   "c": 3,
+   "r": 1,
+   "desc": "Takes a batch of pages (e.g. 1–100), fetches their listing IDs, drops IDs already seen."
+  },
+  {
+   "id": "d2",
+   "label": "Discovery\nWorker 2",
+   "kind": "fn",
+   "c": 3,
+   "r": 2,
+   "desc": "Same job, another batch. Workers run in parallel and fail independently."
+  },
+  {
+   "id": "dn",
+   "label": "Discovery\nWorker N",
+   "kind": "fn",
+   "c": 3,
+   "r": 3,
+   "desc": "As many workers as there are batches."
+  },
+  {
+   "id": "s3raw",
+   "label": "S3\nSnapshots",
+   "kind": "store",
+   "c": 4,
+   "r": 1,
+   "desc": "The raw search responses: IDs plus the data that came with them."
+  },
+  {
+   "id": "sqsi",
+   "label": "SQS\nListing IDs",
+   "kind": "queue",
+   "c": 4,
+   "r": 3,
+   "desc": "Second queue: batches of new listing IDs waiting for extraction."
+  },
+  {
+   "id": "e1",
+   "label": "Extractor\nWorker 1",
+   "kind": "fn",
+   "c": 5,
+   "r": 1,
+   "desc": "Takes a batch of IDs (e.g. 1–100) and fetches each listing's full JSON."
+  },
+  {
+   "id": "e2",
+   "label": "Extractor\nWorker 2",
+   "kind": "fn",
+   "c": 5,
+   "r": 2,
+   "desc": "Same job, another batch of IDs."
+  },
+  {
+   "id": "en",
+   "label": "Extractor\nWorker N",
+   "kind": "fn",
+   "c": 5,
+   "r": 3,
+   "desc": "As many workers as there are ID batches."
+  },
+  {
+   "id": "cls",
+   "label": "Classified API",
+   "kind": "external",
+   "c": 6,
+   "r": 0,
+   "desc": "The listing endpoint (…/classified/get-result/{id}): a light JSON payload instead of a full HTML page."
+  },
+  {
+   "id": "s3fin",
+   "label": "S3\nListings",
+   "kind": "store",
+   "c": 6,
+   "r": 2,
+   "desc": "The extracted listings: the pipeline's output."
+  },
+  {
+   "id": "ssm",
+   "label": "SSM Parameter\nStore",
+   "kind": "store",
+   "c": 6,
+   "r": 3,
+   "desc": "Keeps the highest listing ID seen, so the next run knows what is new."
+  }
+ ],
+ "edges": [
+  {
+   "from": "cron",
+   "to": "disp",
+   "label": "Daily trigger"
+  },
+  {
+   "from": "disp",
+   "to": "search",
+   "label": "Query total count",
+   "reply": true
+  },
+  {
+   "from": "disp",
+   "to": "sqsp",
+   "label": "Push page batches"
+  },
+  {
+   "from": "sqsp",
+   "to": "d1",
+   "label": "Batch 1"
+  },
+  {
+   "from": "sqsp",
+   "to": "d2",
+   "label": "Batch 2"
+  },
+  {
+   "from": "sqsp",
+   "to": "dn",
+   "label": "Batch N"
+  },
+  {
+   "from": "d1",
+   "to": "search",
+   "label": "Fetch data",
+   "reply": true
+  },
+  {
+   "from": "d2",
+   "to": "search",
+   "label": "Fetch data",
+   "reply": true
+  },
+  {
+   "from": "dn",
+   "to": "search",
+   "label": "Fetch data",
+   "reply": true
+  },
+  {
+   "from": "d1",
+   "to": "s3raw",
+   "label": "Snapshot"
+  },
+  {
+   "from": "d2",
+   "to": "s3raw",
+   "label": "Snapshot"
+  },
+  {
+   "from": "dn",
+   "to": "s3raw",
+   "label": "Snapshot"
+  },
+  {
+   "from": "d1",
+   "to": "sqsi",
+   "label": "Push new IDs"
+  },
+  {
+   "from": "d2",
+   "to": "sqsi",
+   "label": "Push new IDs"
+  },
+  {
+   "from": "dn",
+   "to": "sqsi",
+   "label": "Push new IDs"
+  },
+  {
+   "from": "sqsi",
+   "to": "e1",
+   "label": "IDs 1–100"
+  },
+  {
+   "from": "sqsi",
+   "to": "e2",
+   "label": "IDs 101–200"
+  },
+  {
+   "from": "sqsi",
+   "to": "en",
+   "label": "IDs N…"
+  },
+  {
+   "from": "e1",
+   "to": "cls",
+   "label": "Fetch JSON",
+   "reply": true
+  },
+  {
+   "from": "e2",
+   "to": "cls",
+   "label": "Fetch JSON",
+   "reply": true
+  },
+  {
+   "from": "en",
+   "to": "cls",
+   "label": "Fetch JSON",
+   "reply": true
+  },
+  {
+   "from": "e1",
+   "to": "s3fin",
+   "label": "Save JSON"
+  },
+  {
+   "from": "e2",
+   "to": "s3fin",
+   "label": "Save JSON"
+  },
+  {
+   "from": "en",
+   "to": "s3fin",
+   "label": "Save JSON"
+  },
+  {
+   "from": "e1",
+   "to": "ssm",
+   "label": "Update state"
+  },
+  {
+   "from": "e2",
+   "to": "ssm",
+   "label": "Update state"
+  },
+  {
+   "from": "en",
+   "to": "ssm",
+   "label": "Update state"
+  }
+ ],
+ "steps": [
+  {
+   "edges": [
+    "cron>disp"
+   ],
+   "text": "Once a day, EventBridge starts the Dispatcher."
+  },
+  {
+   "edges": [
+    "disp>search"
+   ],
+   "text": "The Dispatcher asks the search API how many listings are online, and works out how many pages that makes."
+  },
+  {
+   "edges": [
+    "disp>sqsp"
+   ],
+   "text": "It pushes one message per batch of search pages to the first SQS queue. It never scrapes anything itself."
+  },
+  {
+   "edges": [
+    "sqsp>d1",
+    "sqsp>d2",
+    "sqsp>dn"
+   ],
+   "text": "Fan-out: each Discovery worker picks up its own batch of pages, in parallel."
+  },
+  {
+   "edges": [
+    "d1>search",
+    "d2>search",
+    "dn>search"
+   ],
+   "text": "Each worker calls the search API for its pages and gets listing IDs back."
+  },
+  {
+   "edges": [
+    "d1>s3raw",
+    "d2>s3raw",
+    "dn>s3raw",
+    "d1>sqsi",
+    "d2>sqsi",
+    "dn>sqsi"
+   ],
+   "text": "It snapshots the raw response to S3 and pushes only the new IDs to the second queue."
+  },
+  {
+   "edges": [
+    "sqsi>e1",
+    "sqsi>e2",
+    "sqsi>en"
+   ],
+   "text": "Fan-out again: Extractor workers take batches of IDs."
+  },
+  {
+   "edges": [
+    "e1>cls",
+    "e2>cls",
+    "en>cls"
+   ],
+   "text": "Each extractor fetches the listing's JSON from the classified API: no HTML parsing."
+  },
+  {
+   "edges": [
+    "e1>s3fin",
+    "e2>s3fin",
+    "en>s3fin",
+    "e1>ssm",
+    "e2>ssm",
+    "en>ssm"
+   ],
+   "text": "Listings are saved to S3, and the highest ID seen goes to SSM Parameter Store for the next run."
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostIndex from '../../components/PostIndex.astro';
+import { getPosts } from '../../lib/posts';
+const posts = await getPosts();
+const essays = posts.filter((p) => p.data.slug.startsWith('blog/')).length;
+const years = [...new Set(posts.map((p) => p.data.date.getUTCFullYear()))];
+---
+<Base room="essays" current="Blog" title="Blog" description="Everything I've written, newest first: essays and project write-ups.">
+  <section class="hero" style="padding-bottom:28px">
+    <p class="eyebrow"><b>●</b> Blog</p>
+    <h1 class="headline" style="font-size:clamp(34px,5vw,58px)">Everything I've written, newest first.</h1>
+    <p class="lede">
+      {essays === 0
+        ? <>Essays and opinions will live here. Until the first one is out, this lists the project write-ups, which also have their own page under <a href="/projects/">Projects</a>.</>
+        : <>Essays, opinions and project write-ups. The technical ones also live under <a href="/projects/">Projects</a>.</>}
+    </p>
+  </section>
+  <div class="section-head"><h2>Index</h2><small>{posts.length} entries · {years.length > 1 ? `${years.at(-1)}–${years[0]}` : years[0]}</small></div>
+  <PostIndex posts={posts} />
+</Base>

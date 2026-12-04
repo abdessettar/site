@@ -1,0 +1,207 @@
+{
+ "title": "The RAG pipeline: a PDF is chunked and embedded into Qdrant; a question is embedded, matched and filtered; Qwen 2.5 answers from the retrieved context.",
+ "intro": "Press play, or step through, to follow one document in and one question out. Hover or tap a box for details.",
+ "bands": [
+  {
+   "label": "1 · extraction (Unstructured)",
+   "short": "1 · extraction",
+   "cols": [
+    0,
+    1
+   ],
+   "rows": [
+    0,
+    0
+   ]
+  },
+  {
+   "label": "2 · representation (FastEmbed)",
+   "short": "2 · represent",
+   "cols": [
+    2,
+    2
+   ],
+   "rows": [
+    0,
+    0
+   ]
+  },
+  {
+   "label": "3 · retrieval (Qdrant)",
+   "short": "3 · retrieval",
+   "cols": [
+    0,
+    3
+   ],
+   "rows": [
+    2,
+    2
+   ]
+  },
+  {
+   "label": "4 · generation (Ollama)",
+   "short": "4 · generation",
+   "cols": [
+    4,
+    5
+   ],
+   "rows": [
+    1,
+    1
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "A",
+   "label": "Raw PDF",
+   "kind": "store",
+   "c": 0,
+   "r": 0,
+   "desc": "Legal PDFs: multi-column layouts, tables, footnotes, sometimes scanned."
+  },
+  {
+   "id": "B",
+   "label": "Semantic\nChunks",
+   "kind": "fn",
+   "c": 1,
+   "r": 0,
+   "desc": "Text split at clause boundaries rather than every N characters, so each chunk keeps its meaning."
+  },
+  {
+   "id": "C",
+   "label": "Vector\nDatabase",
+   "kind": "store",
+   "c": 2,
+   "r": 0,
+   "desc": "Qdrant, storing one nomic-embed-text vector per chunk, plus payload (contract, date, clause type)."
+  },
+  {
+   "id": "D",
+   "label": "User Query",
+   "kind": "user",
+   "c": 0,
+   "r": 2,
+   "desc": "The question, embedded with the same model as the documents."
+  },
+  {
+   "id": "E",
+   "label": "Similarity\nSearch",
+   "kind": "fn",
+   "c": 2,
+   "r": 2,
+   "desc": "Finds the chunks closest in meaning: \"termination\" also matches \"cancellation\"."
+  },
+  {
+   "id": "F",
+   "label": "Relevant\nContext",
+   "kind": "store",
+   "c": 3,
+   "r": 2,
+   "desc": "The few passages that survive the filters: all the model will see."
+  },
+  {
+   "id": "G",
+   "label": "Qwen 2.5",
+   "kind": "model",
+   "c": 4,
+   "r": 1,
+   "desc": "Runs locally in Ollama and reasons only over the question and the retrieved passages."
+  },
+  {
+   "id": "H",
+   "label": "Grounded\nAnswer",
+   "kind": "user",
+   "c": 5,
+   "r": 1,
+   "desc": "The answer with its sources: document and page, shown next to the original."
+  }
+ ],
+ "edges": [
+  {
+   "from": "A",
+   "to": "B",
+   "label": "OCR & Chunking"
+  },
+  {
+   "from": "B",
+   "to": "C",
+   "label": "nomic-embed-text"
+  },
+  {
+   "from": "D",
+   "to": "E",
+   "label": "Embedding"
+  },
+  {
+   "from": "E",
+   "to": "F",
+   "label": "Payload Filters"
+  },
+  {
+   "from": "C",
+   "to": "E",
+   "dash": true
+  },
+  {
+   "from": "F",
+   "to": "G",
+   "label": "Prompt Context"
+  },
+  {
+   "from": "D",
+   "to": "G",
+   "label": "User Query"
+  },
+  {
+   "from": "G",
+   "to": "H",
+   "label": "Side-by-Side Labels"
+  }
+ ],
+ "steps": [
+  {
+   "edges": [
+    "A>B"
+   ],
+   "text": "Unstructured reads the PDF with its layout (OCR for scans) and splits it at clause boundaries."
+  },
+  {
+   "edges": [
+    "B>C"
+   ],
+   "text": "Each chunk is embedded with nomic-embed-text through FastEmbed, inside the private network, and stored in Qdrant."
+  },
+  {
+   "edges": [
+    "D>E"
+   ],
+   "text": "A question comes in and is embedded the same way."
+  },
+  {
+   "edges": [
+    "C>E"
+   ],
+   "text": "Qdrant compares it with the stored vectors."
+  },
+  {
+   "edges": [
+    "E>F"
+   ],
+   "text": "Payload filters (contract, date, clause type) keep only the relevant passages."
+  },
+  {
+   "edges": [
+    "F>G",
+    "D>G"
+   ],
+   "text": "Only the question and those passages go to Qwen 2.5."
+  },
+  {
+   "edges": [
+    "G>H"
+   ],
+   "text": "The answer comes back with its sources, shown side by side with the original pages."
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import PostIndex from '../components/PostIndex.astro';
+import { getPosts } from '../lib/posts';
+const posts = (await getPosts()).slice(0, 3);
+---
+<Base room="essays" title="Not found" noindex>
+  <section class="hero">
+    <p class="eyebrow"><b>●</b> 404</p>
+    <h1 class="headline">This page took the <em>long, winding path</em> and never arrived.</h1>
+    <p class="lede">The address may be mistyped, or the page moved. Try <a href="/search/">search</a>, the <a href="/blog/">full list</a>, or one of the latest:</p>
+  </section>
+  <PostIndex posts={posts} />
+</Base>

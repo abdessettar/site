@@ -1,0 +1,12 @@
+// Installed as /etc/apt/apt.conf.d/52unattended-upgrades-site (read after Debian's 50unattended-upgrades).
+// Debian security updates only: Debian's list (which also has point releases) is cleared first.
+// Kernel and firmware (Raspberry Pi repo) and Docker stay manual.
+#clear Unattended-Upgrade::Origins-Pattern;
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+};
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:30";

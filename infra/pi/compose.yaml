@@ -1,0 +1,103 @@
+# The site's stack on the Pi (PLAN.md, phase 3). Lives in /opt/site with the Caddyfile and .env (mode 600).
+#   sudo docker compose -f /opt/site/compose.yaml up -d
+# Only Caddy publishes a port, and only on 127.0.0.1 (Docker would bypass ufw otherwise).
+# Umami and Postgres sit on internal networks with no internet access.
+# cloudflared starts only when COMPOSE_PROFILES=tunnel is set in .env (phase 6).
+name: site
+
+x-hardened: &hardened
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  init: true
+
+services:
+  caddy:
+    <<: *hardened
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    user: "65534:65534"
+    ports: ["127.0.0.1:80:8080"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./releases:/srv/site:ro          # /srv/site/current -> a release directory
+    tmpfs: ["/data:uid=65534,gid=65534", "/config:uid=65534,gid=65534"]
+    networks: [edge, app]
+    mem_limit: 128m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  umami:
+    <<: *hardened
+    image: ghcr.io/umami-software/umami:3.5.1@sha256:3a7d6bc4a873db874c0674fd38cddb2507d416dc7beccacd19e2d196d02222a0
+    environment:
+      DATABASE_URL: postgresql://umami:${POSTGRES_PASSWORD:?}@postgres:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?}
+      CLIENT_IP_HEADER: cf-connecting-ip
+      DISABLE_TELEMETRY: "1"
+      DISABLE_UPDATES: "1"
+    tmpfs: [/tmp, /app/.next/cache]
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [app, db]
+    mem_limit: 512m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/heartbeat').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+
+  postgres:
+    <<: *hardened
+    image: postgres:16.16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    user: "70:70"                        # the image's postgres user; no root entrypoint needed
+    environment:
+      POSTGRES_USER: umami
+      POSTGRES_DB: umami
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    tmpfs: [/tmp, /var/run/postgresql]
+    networks: [db]
+    mem_limit: 256m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "umami", "-d", "umami"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  cloudflared:
+    <<: *hardened
+    profiles: [tunnel]
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    command: tunnel --no-autoupdate --metrics 127.0.0.1:2000 run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      caddy: { condition: service_healthy }
+    networks: [edge]
+    mem_limit: 128m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  edge: {}
+  app: { internal: true }
+  db: { internal: true }
+
+volumes:
+  pgdata: {}

@@ -1,0 +1,22 @@
+---
+import Base from '../../layouts/Base.astro';
+import ProjectCard from '../../components/ProjectCard.astro';
+import { getPosts } from '../../lib/posts';
+const posts = await getPosts('projects');
+---
+<Base room="lab" current="Projects" title="Projects" description="Selected projects, documented end to end: the context of the problem and the technical implementation.">
+  <section class="lab-hero">
+    <div>
+      <p class="kicker">projects · documented end to end</p>
+      <h1 class="lab-title">From raw data to <span class="grad">something worth reading.</span></h1>
+      <p class="lab-lede">These are selected projects I've worked on and documented. Each article explains the context of the problem we solve, alongside the technical implementation.</p>
+    </div>
+    <div class="panel" aria-hidden="true">
+      <div class="panel-head"><span>sources → bronze → silver → gold → posts</span><b data-live>● live</b></div>
+      <canvas class="dag-canvas"></canvas>
+    </div>
+  </section>
+  <div class="bar"><h2>Latest runs</h2><span>hover a run to trace its lineage</span></div>
+  <div class="cards">{posts.map((p) => <ProjectCard post={p} />)}</div>
+  <script>import '../../scripts/dag.js';</script>
+</Base>

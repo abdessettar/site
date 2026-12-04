@@ -1,0 +1,12 @@
+---
+import { type Post, url, minutes, isoDay, vtName } from '../lib/posts';
+interface Props { post: Post }
+const { post: p } = Astro.props;
+const c = `--${p.data.color}`;
+---
+<a class="card" href={url(p)} data-src={p.data.sources.join(',')} data-c={c} style={`--c:var(${c})`}>
+  <div class="run"><span>run {isoDay(p.data.date)}</span><span class="ok">✓ {minutes(p)} min read</span></div>
+  <h3 style={`view-transition-name:${vtName(p)}`}>{p.data.title}</h3>
+  <p>{p.data.summary}</p>
+  <div class="chips">{p.data.tags.map((t) => <span>{t}</span>)}</div>
+</a>

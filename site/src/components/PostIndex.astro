@@ -1,0 +1,20 @@
+---
+// The essays-room list: numbered rows, newest first.
+import { type Post, url, section, minutes, dateLabel, roman, vtName } from '../lib/posts';
+interface Props { posts: Post[] }
+const { posts } = Astro.props;
+---
+<ol class="index">
+  {posts.map((p, i) => (
+    <li>
+      <a class="row" href={url(p)}>
+        <span class="num">{roman(posts.length - i)}</span>
+        <h3 style={`view-transition-name:${vtName(p)}`}>
+          {section(p) === 'projects' && <span class="kind">project</span>}{p.data.title}
+        </h3>
+        <span class="meta"><time datetime={p.data.date.toISOString()}>{dateLabel(p.data.date)}</time><br />{minutes(p)} min read</span>
+        <p>{p.data.summary}</p>
+      </a>
+    </li>
+  ))}
+</ol>
