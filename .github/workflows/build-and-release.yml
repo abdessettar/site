@@ -51,7 +51,7 @@ jobs:
         with:
           args: >-
             --offline --no-progress --include-fragments
-            --root-dir ${{ github.workspace }}/site/dist --index-files index.html
+            --root-dir ${{ github.workspace }}/site/dist --index-files index.html,index.xml
             '${{ github.workspace }}/site/dist/**/*.html'
           fail: true
           jobSummary: true
