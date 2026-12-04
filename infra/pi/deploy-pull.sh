@@ -71,6 +71,7 @@ done
 
 # 4. switch atomically, then check the site answers with this release
 mv -T "$new" "$R/$tag"
+touch "$R/$tag"   # install time (the tarball carries 1970 dates); pruning sorts on it
 prev=$(readlink "$R/current" 2>/dev/null || true)
 ln -sfn "$tag" "$R/.current-new" && mv -T "$R/.current-new" "$R/current"
 if ! curl -fsS -m 10 -H 'Host: abdessettar.xyz' http://127.0.0.1/release.json | cmp -s - "$R/$tag/release.json"; then

@@ -61,6 +61,7 @@ jobs:
         with:
           args: >-
             --no-progress --scheme https --scheme http --max-retries 2 --timeout 20
+            --root-dir ${{ github.workspace }}/site/dist --index-files index.html,index.xml
             --exclude '^https://abdessettar\.xyz' --user-agent 'site-linkcheck/1'
             '${{ github.workspace }}/site/dist/**/*.html'
           fail: false
