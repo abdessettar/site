@@ -45,7 +45,7 @@ fetch_key() {
 say "Packages"
 sudo apt-get update -qq
 [ $UPGRADE = 1 ] && sudo DEBIAN_FRONTEND=noninteractive apt-get -y -q full-upgrade
-sudo DEBIAN_FRONTEND=noninteractive apt-get -y -q install ufw unattended-upgrades ca-certificates curl gnupg openssl rsync
+sudo DEBIAN_FRONTEND=noninteractive apt-get -y -q install ufw unattended-upgrades ca-certificates curl gnupg openssl rsync jq
 
 say "SSH: keys only, no root, LAN and tailnet only"
 tmp=$(mktemp); sed "s/@PI_USER@/$PI_USER/g" "$HERE/files/sshd-10-hardening.conf" > "$tmp"
@@ -100,7 +100,10 @@ sudo systemctl enable --now docker tailscaled >/dev/null
 # ---------------------------------------------------------------------------------------------- phase 3
 say "Site stack in $SITE"
 sudo install -d -m 755 "$SITE"
-sudo install -d -m 755 -o "$PI_USER" -g "$PI_USER" "$SITE/releases"
+# deploys run as their own unprivileged user, which owns the releases and nothing else
+id site-deploy >/dev/null 2>&1 || sudo useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin site-deploy
+sudo install -d -m 755 -o site-deploy -g site-deploy "$SITE/releases"
+sudo chown -R site-deploy:site-deploy "$SITE/releases"
 install_file "$HERE/compose.yaml" "$SITE/compose.yaml" 644 || true
 install_file "$HERE/Caddyfile" "$SITE/Caddyfile" 644 || true
 
@@ -127,8 +130,26 @@ compose config --quiet
 compose pull --quiet
 compose up -d --remove-orphans
 
+say "Deploys: pull the latest GitHub Release every 5 minutes (phase 4)"
+sudo install -d -m 755 "$SITE/bin"
+install_file "$HERE/deploy-pull.sh" "$SITE/bin/deploy-pull.sh" 755 || true
+install_file "$HERE/rollback.sh" "$SITE/bin/rollback.sh" 755 || true
+if ! sudo test -f "$SITE/deploy.env"; then
+  # the repository to pull from: SITE_REPO=owner/name in the environment, or this checkout's origin
+  repo=${SITE_REPO:-$(git -C "$HERE" remote get-url origin 2>/dev/null | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##' || true)}
+  [ -n "$repo" ] || { echo "Set SITE_REPO=owner/name (the GitHub repository) and run again."; exit 1; }
+  tmp=$(mktemp)
+  printf '# Read by deploy-pull.sh. HC_DEPLOY_URL: the healthchecks ping URL for deploys (optional).\nSITE_REPO=%s\nHC_DEPLOY_URL=\n' "$repo" > "$tmp"
+  sudo install -m 640 -o root -g site-deploy "$tmp" "$SITE/deploy.env"; rm -f "$tmp"
+fi
+units=0
+install_file "$HERE/files/site-deploy.service" /etc/systemd/system/site-deploy.service 644 && units=1
+install_file "$HERE/files/site-deploy.timer" /etc/systemd/system/site-deploy.timer 644 && units=1
+[ $units = 1 ] && sudo systemctl daemon-reload
+sudo systemctl enable --now site-deploy.timer >/dev/null
+
 say "Done"
-[ -L "$SITE/releases/current" ] || echo "No release yet: the deploy timer (phase 4) installs one; until then Caddy answers 404."
+[ -L "$SITE/releases/current" ] || echo "No release yet: the deploy timer installs the latest within 5 minutes (sudo systemctl start site-deploy to do it now)."
 [ "${NEW_ENV:-0}" = 1 ] && echo "USER ACTION: new secrets in $SITE/.env. Copy them into Bitwarden (sudo cat $SITE/.env, in your own terminal)."
 tailscale status >/dev/null 2>&1 || echo "USER ACTION: join the tailnet: sudo tailscale up --ssh=false (then disable key expiry in the admin console)."
 [ "${REBOOT:-0}" = 1 ] && echo "Reboot needed (sudo reboot) for the memory limits, then: cd $SITE && sudo docker compose up -d --force-recreate"

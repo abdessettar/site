@@ -5,6 +5,7 @@
   let t = null;
   try { t = localStorage.getItem('theme'); } catch {}
   root.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  root.classList.add('js'); // lets CSS hide what scripts will move (the inline contents list) before first paint
 
   // Crossing rooms (essays <-> lab): the new room grows out of the clicked link.
   addEventListener('pagereveal', (e) => {

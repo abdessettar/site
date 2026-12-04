@@ -332,6 +332,7 @@ html[data-room=lab][data-theme=dark]{--m-euphoric:#ce8719;--m-intense:#ea677e;--
 .linkish:hover{text-decoration:underline}
 .chart-foot details{flex:1 1 100%;order:3}
 /* table of contents as a side rail (moved there by site.ts; inline without JavaScript) */
+html.js .prose nav.toc{display:none}
 .toc-side{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:40}
 .toc-tab{display:flex;flex-direction:column;gap:8px;padding:16px 14px 16px 16px;background:none;border:0;cursor:pointer;max-height:70vh;overflow:hidden}
 .toc-tab i{display:block;width:14px;height:2px;flex:none;border-radius:2px;background:var(--muted);opacity:.45;transition:width .2s,opacity .2s,background .2s}

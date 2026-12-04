@@ -104,6 +104,8 @@ ${p.tags.map((t) => `      <category>${esc(t)}</category>`).join('\n')}
 mkdirSync(join(DIST, 'feed'), { recursive: true });
 writeFileSync(join(DIST, 'feed/index.xml'), atom);
 writeFileSync(join(DIST, 'feed/rss.xml'), rss);
+// Release manifest: the Pi's deploy script refuses a release whose post pages don't match this count.
+writeFileSync(join(DIST, 'release.json'), JSON.stringify({ posts: posts.length, paths: posts.map((p) => new URL(p.link).pathname) }) + '\n');
 console.log(`postbuild: feeds written (${posts.length} entries, ${(atom.length / 1024).toFixed(0)} KB atom)`);
 
 // Content-Security-Policy as a <meta> tag in every page, so the Pi and the Pages fallback send the same

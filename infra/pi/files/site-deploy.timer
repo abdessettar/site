@@ -1,0 +1,11 @@
+# Installed as /etc/systemd/system/site-deploy.timer.
+[Unit]
+Description=Check for a new site release every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

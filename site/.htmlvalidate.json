@@ -1,0 +1,13 @@
+{
+  "extends": ["html-validate:standard"],
+  "rules": {
+    "long-title": "off",
+    "no-inline-style": "off",
+    "attribute-boolean-style": "off",
+    "attribute-empty-style": "off",
+    "void-style": "off",
+    "no-trailing-whitespace": "off",
+    "doctype-style": "off",
+    "prefer-native-element": "off"
+  }
+}

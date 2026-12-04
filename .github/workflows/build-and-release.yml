@@ -1,0 +1,150 @@
+# Build, check and release the site (PLAN.md, phase 4).
+# Every push and pull request: type check, build, JS budget, HTML validation, links, Lighthouse.
+# Pushes to main that pass: a GitHub Release (tarball + sha256) that the Pi pulls, and the same files
+# on Cloudflare Pages (the fallback). Actions are pinned to commit SHAs.
+name: build-and-release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ASTRO_TELEMETRY_DISABLED: "1"
+  NODE_VERSION: "22"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npx astro check
+      - name: Build (site, feeds, CSP, search index)
+        run: npm run build
+      - name: JavaScript budget (100 KB gzipped per page)
+        run: npm run budgets
+      - name: HTML validation
+        run: npx html-validate "dist/**/*.html"
+      - name: Links inside the site (must all resolve)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --offline --no-progress --include-fragments
+            --root-dir ${{ github.workspace }}/site/dist --index-files index.html
+            '${{ github.workspace }}/site/dist/**/*.html'
+          fail: true
+          jobSummary: true
+      - name: External links (warnings only)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        continue-on-error: true
+        with:
+          args: >-
+            --no-progress --scheme https --scheme http --max-retries 2 --timeout 20
+            --exclude '^https://abdessettar\.xyz' --user-agent 'site-linkcheck/1'
+            '${{ github.workspace }}/site/dist/**/*.html'
+          fail: false
+          jobSummary: true
+      - name: Lighthouse (95+ everywhere, LCP < 2 s, CLS < 0.1)
+        run: npx lhci autorun
+      - name: Smoke test
+        run: |
+          test -f dist/index.html && test -f dist/404.html && test -f dist/feed/index.xml && test -f dist/feed/rss.xml
+          node -e "const m=require('./dist/release.json'),fs=require('fs');for(const p of m.paths)if(!fs.existsSync('dist'+p+'index.html'))throw new Error('missing '+p);console.log(m.posts+' posts')"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: site/dist
+          retention-days: 7
+          if-no-files-found: error
+
+  release:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Pack and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          short=${SHA::7}
+          name="site-${short}.tar.gz"
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' -czf "$name" -C dist .
+          sha256sum "$name" > "$name.sha256"
+          printf 'Commit %s\n\n%s\n' "$SHA" "${SUBJECT%%$'\n'*}" > notes.md
+          gh release create "r-${short}" "$name" "$name.sha256" --target "$SHA" --title "site ${short}" --notes-file notes.md --latest
+
+  pages:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PROJECT: abdessettar-site
+    steps:
+      - name: Skip when Cloudflare is not configured yet
+        if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
+        run: echo "::warning::CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID not set; Pages deploy skipped."
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        with:
+          name: dist
+          path: dist
+      - name: Pages headers (same as Caddy; the pages.dev address is not indexed)
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          cat > dist/_headers <<'HEADERS'
+          /*
+            Strict-Transport-Security: max-age=31536000; includeSubDomains
+            Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: strict-origin-when-cross-origin
+            Permissions-Policy: accelerometer=(), autoplay=(), browsing-topics=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()
+            Cross-Origin-Opener-Policy: same-origin
+          /_astro/*
+            Cache-Control: public, max-age=31536000, immutable
+          https://:project.pages.dev/*
+            X-Robots-Tag: noindex, nofollow
+          HEADERS
+      - name: Deploy to Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
+        run: |
+          npx --yes wrangler@4.171.0 pages project list | grep -q "\b$PROJECT\b" \
+            || npx --yes wrangler@4.171.0 pages project create "$PROJECT" --production-branch main
+          npx --yes wrangler@4.171.0 pages deploy dist --project-name "$PROJECT" --branch main --commit-hash "$GITHUB_SHA" --commit-dirty=true

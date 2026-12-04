@@ -22,11 +22,15 @@
     "astro": "^7.4.14"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/source-serif-4": "^5.3.1",
+    "@lhci/cli": "^0.16.1",
     "@resvg/resvg-js": "^2.6.2",
+    "html-validate": "^11.25.0",
     "pagefind": "^1.6.0",
-    "satori": "^0.64.3"
+    "satori": "^0.64.3",
+    "typescript": "^6.0.3"
   }
 }

@@ -16,7 +16,7 @@ const LAB = { green: '#3ddc97', amber: '#ffb454', cyan: '#5ccfe6', violet: '#b49
 type H = { type: string; props: Record<string, unknown> };
 const h = (type: string, style: Record<string, unknown>, ...children: unknown[]): H => ({ type, props: { style, children } });
 
-export interface OgInput { title: string; kicker: string; room: 'essays' | 'lab'; color?: keyof typeof LAB; meta?: string }
+export type OgInput = { title: string; kicker: string; room: 'essays' | 'lab'; color?: keyof typeof LAB; meta?: string };
 
 export async function ogPng({ title, kicker, room, color = 'green', meta = '' }: OgInput) {
   const size = title.length > 80 ? 54 : title.length > 50 ? 64 : 76;
