@@ -102,6 +102,10 @@ jobs:
           SUBJECT: ${{ github.event.head_commit.message }}
         run: |
           short=${SHA::7}
+          # a re-run of the same commit (e.g. to redo the Pages deploy) keeps the existing release
+          if gh release view "r-${short}" >/dev/null 2>&1; then
+            echo "::notice::Release r-${short} already exists; nothing to publish."; exit 0
+          fi
           name="site-${short}.tar.gz"
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' -czf "$name" -C dist .
           sha256sum "$name" > "$name.sha256"
