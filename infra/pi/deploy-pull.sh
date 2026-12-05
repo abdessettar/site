@@ -17,6 +17,8 @@ UA=site-deploy/1
 KEEP=5
 log() { echo "$*"; }
 ping_hc() { [ -n "${HC_DEPLOY_URL:-}" ] && curl -fsS -m 10 --retry 3 -A "$UA" -o /dev/null "$HC_DEPLOY_URL$1" || true; }
+# nothing new to deploy: still check in, so healthchecks knows the deploy loop is alive
+idle() { ping_hc ""; exit 0; }
 
 exec 9>"$STATE/lock"
 flock -n 9 || exit 0
@@ -26,7 +28,7 @@ etag=$(cat "$STATE/etag" 2>/dev/null || true)
 code=$(curl -sS -m 30 -A "$UA" -H 'Accept: application/vnd.github+json' ${etag:+-H "If-None-Match: $etag"} \
   -D "$STATE/headers" -o "$STATE/latest.new" -w '%{http_code}' "https://api.github.com/repos/$SITE_REPO/releases/latest")
 case $code in
-  304) exit 0 ;;
+  304) idle ;;
   200) mv "$STATE/latest.new" "$STATE/latest.json"
        grep -i '^etag:' "$STATE/headers" | cut -d' ' -f2- | tr -d '\r' > "$STATE/etag" || true ;;
   *)   log "GitHub answered $code"; exit 1 ;;
@@ -34,8 +36,8 @@ esac
 
 tag=$(jq -r .tag_name "$STATE/latest.json")
 [[ $tag =~ ^r-[0-9a-f]{7,40}$ ]] || { log "unexpected tag '$tag'"; exit 1; }
-[ "$(readlink "$R/current" 2>/dev/null)" = "$tag" ] && exit 0
-if [ "$(cat "$STATE/hold" 2>/dev/null)" = "$tag" ]; then exit 0; fi   # rolled back from this one
+[ "$(readlink "$R/current" 2>/dev/null)" = "$tag" ] && idle
+if [ "$(cat "$STATE/hold" 2>/dev/null)" = "$tag" ]; then idle; fi   # rolled back from this one
 rm -f "$STATE/hold"
 
 trap 'ping_hc /fail' ERR

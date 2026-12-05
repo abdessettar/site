@@ -26,7 +26,8 @@ MIN, HOUR, DAY = 60, 3600, 86400
 CHECKS = [
     ("site-origin", "Homelab probe of the public site. Fails when the fallback serves or the site is down.",
      5 * MIN, 5 * MIN),
-    ("site-deploy", "Pinged by each deploy on the Pi.", 7 * DAY, 7 * DAY),
+    ("site-deploy", "Pinged by every deploy run on the Pi (every 5 min, new release or not); /fail when a deploy "
+     "fails. Down: the deploy timer stopped or GitHub has been unreachable for hours.", HOUR, 3 * HOUR),
     ("site-backup", "Nightly restic backup of the Pi.", DAY, 2 * HOUR),
     ("pi-heartbeat", "Pinged by the Pi every 5 minutes. Catches the Pi being off while the fallback serves.",
      5 * MIN, 5 * MIN),
